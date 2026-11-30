@@ -46,7 +46,13 @@
             throw new Error('Máy chủ GAS không trả về JSON hợp lệ. Kiểm tra đã dán hàm doPost vào Code.gs và Deploy với quyền "Bất kỳ ai (Anyone)".');
           }
           if (parsed && parsed.ok) {
-            if (typeof onSuccess === 'function') onSuccess(parsed.data);
+            if (typeof onSuccess === 'function') {
+              try {
+                onSuccess(parsed.data);
+              } catch (cbErr) {
+                console.warn('[KT UI callback]', cbErr);
+              }
+            }
           } else {
             var srvErr = new Error((parsed && parsed.error) ? parsed.error : 'Lỗi xử lý từ máy chủ GAS.');
             if (typeof onFailure === 'function') onFailure(srvErr);
