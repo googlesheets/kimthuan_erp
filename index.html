@@ -75,11 +75,6 @@
       Object.defineProperty(window.google.script, 'run', {
         get: function() { return makeRunner(null, null); }
       });
-
-      document.addEventListener('DOMContentLoaded', function() {
-        var gWrap = document.getElementById('kt-google-login-wrap');
-        if (gWrap) gWrap.style.display = 'none';
-      });
     })();
   </script>
 
@@ -265,8 +260,7 @@
           <span id="btnLoginLabel">Đăng nhập</span>
         </button>
 
-        <div id="kt-google-login-wrap">
-<div class="relative my-5">
+        <div class="relative my-5">
           <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
           <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400 font-semibold">HOẶC</span></div>
         </div>
@@ -281,7 +275,6 @@
           </svg>
           <span>Tiếp tục với Gmail / Google</span>
         </button>
-        </div>
       </div>
     </div>
   </section>
@@ -672,7 +665,41 @@ window.Auth = {
       .apiHandler('login', { email: email, password: password });
   },
   handleGoogleLogin: function() {
-    Swal.fire({ title: 'Đang xác thực Gmail...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    if (window.KT_IS_GITHUB_HOST) {
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      fbAuth.signInWithPopup(provider)
+        .then(function(cred) {
+          Swal.fire({ title: 'Đang kiểm tra quyền tài khoản...', allowOutsideClick: false, heightAuto: false, didOpen: function() { Swal.showLoading(); } });
+          return cred.user.getIdToken();
+        })
+        .then(function(idToken) {
+          google.script.run
+            .withSuccessHandler(function(res) {
+              Swal.close();
+              Auth.onServerAuthResponse(res);
+            })
+            .withFailureHandler(function(err) {
+              Swal.close();
+              Swal.fire({ icon: 'error', title: 'Lỗi xác thực', text: err.message, heightAuto: false });
+            })
+            .apiHandler('loginGoogle', { firebaseIdToken: idToken });
+        })
+        .catch(function(err) {
+          Swal.close();
+          if (err && (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request')) return;
+          var msg = (err && err.message) ? err.message : 'Không thể đăng nhập bằng Google.';
+          if (err && err.code === 'auth/unauthorized-domain') {
+            msg = 'Tên miền ' + window.location.hostname + ' chưa được cấp phép trong Firebase Console (Authentication → Settings → Authorized domains).';
+          } else if (err && err.code === 'auth/operation-not-allowed') {
+            msg = 'Chưa bật phương thức đăng nhập Google trong Firebase Console (Authentication → Sign-in method).';
+          }
+          Swal.fire({ icon: 'error', title: 'Đăng nhập Google chưa sẵn sàng', text: msg, heightAuto: false });
+        });
+      return;
+    }
+
+    Swal.fire({ title: 'Đang xác thực Gmail...', allowOutsideClick: false, heightAuto: false, didOpen: function() { Swal.showLoading(); } });
     google.script.run
       .withSuccessHandler(function(res) {
         Swal.close();
@@ -680,7 +707,7 @@ window.Auth = {
       })
       .withFailureHandler(function(err) {
         Swal.close();
-        Swal.fire({ icon: 'error', title: 'Lỗi xác thực', text: err.message });
+        Swal.fire({ icon: 'error', title: 'Lỗi xác thực', text: err.message, heightAuto: false });
       })
       .apiHandler('loginGoogle', {});
   },
