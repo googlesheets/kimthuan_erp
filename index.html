@@ -1,4 +1,4 @@
-<!-- FILE: Index.html | Khung ứng dụng chính (Login + Sidebar + Topbar) -->
+<!-- FILE: index.html | GitHub Pages Wrapper + Kim Thuận ERP Shell (Full Sync: Danh mục kho + Realtime Firebase + dd/mm/yyyy) -->
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0f172a">
   <script>
     // =========================================================================
-    // CẤU HÌNH DUY NHẤT CẦN SỬA: Dán link Web App (/exec) của GAS vào dòng dưới
+    // CẤU HÌNH DUY NHẤT CẦN SỬA KHI ĐỔI DEPLOYMENT: Dán link Web App (/exec) GAS
     // =========================================================================
     window.KT_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzIg8bzzI5BAqEWST7OwC6vmbkxlHtJI7Pli71D72sz55DvrHvWhvBOtzRMAYFrHh01SQ/exec';
 
@@ -92,7 +92,6 @@
   <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  
 
   <!-- Firebase Compat SDK (v10) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -171,13 +170,54 @@
   body.swal2-height-auto {
     height: 100vh !important;
   }
-</style>
+
+  /* Chuẩn hóa hiển thị dd/mm/yyyy toàn cục cho mọi input[type="date"] */
+  input[type="date"].kt-date-dmy {
+    position: relative;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    caret-color: transparent;
+  }
+  input[type="date"].kt-date-dmy::-webkit-datetime-edit,
+  input[type="date"].kt-date-dmy::-webkit-datetime-edit-fields-wrapper,
+  input[type="date"].kt-date-dmy::-webkit-datetime-edit-text,
+  input[type="date"].kt-date-dmy::-webkit-datetime-edit-month-field,
+  input[type="date"].kt-date-dmy::-webkit-datetime-edit-day-field,
+  input[type="date"].kt-date-dmy::-webkit-datetime-edit-year-field {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+  }
+  input[type="date"].kt-date-dmy::before {
+    content: attr(data-dmy);
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #0F172A;
+    -webkit-text-fill-color: #0F172A;
+    pointer-events: none;
+    white-space: nowrap;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  input[type="date"].kt-date-dmy[data-dmy=""]::before {
+    content: "dd/mm/yyyy";
+    color: #94A3B8;
+    -webkit-text-fill-color: #94A3B8;
+  }
+  input[type="date"].kt-date-dmy::-webkit-calendar-picker-indicator {
+    position: relative;
+    z-index: 2;
+    cursor: pointer;
+    opacity: 0.75;
+  }
+  </style>
 </head>
 <body class="h-screen overflow-hidden font-sans bg-slate-50 text-slate-800">
 
   <!-- 1. Màn hình Đăng nhập -->
   <div id="login-view-container" class="w-full h-full">
-    <!-- FILE: Login_PA.html -->
+<!-- FILE: Login_PA.html -->
 <div class="flex w-full h-screen bg-slate-50 overflow-hidden">
 
   <!-- Cột trái: Nhận diện hệ thống Kim Thuận -->
@@ -341,7 +381,7 @@
         </div>
       </header>
 
-      <main class="flex-1 overflow-y-auto p-4 md:p-6 relative">
+      <main class="flex-1 overflow-y-auto px-4 pt-4 pb-2 md:px-6 md:pt-5 md:pb-2.5 relative">
         <div id="content-loader" class="hidden absolute inset-0 bg-white/70 z-20 flex items-center justify-center">
           <div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
@@ -349,8 +389,9 @@
       </main>
     </div>
   </div>
-  <!-- FILE: UI_Utils.html | Tầng 1 Core UI Utilities dùng chung cho toàn bộ phân hệ -->
-<script>
+
+  <!-- FILE: UI_Utils.html | Tầng 1 Core UI Utilities + Chuẩn hóa dd/mm/yyyy toàn cục -->
+  <script>
 window.KTUtils = (function() {
   var _xlsxLoadingCbs = null;
 
@@ -403,6 +444,12 @@ window.KTUtils = (function() {
       .replace(/đ/g, 'd');
   }
 
+  function isDecimalProduct(prod) {
+    if (!prod) return false;
+    var name = normalize((prod.ten_hang || '') + ' ' + (prod.nhom_hang || ''));
+    return name.indexOf('quet') !== -1 || name.indexOf('bat lua') !== -1;
+  }
+
   function debounce(fn, delay) {
     var timer = null;
     var wait = delay || 280;
@@ -423,6 +470,98 @@ window.KTUtils = (function() {
     return d.getFullYear() + '-' + m + '-' + day;
   }
 
+  function formatDate(val) {
+    if (!val) return '';
+    var s = String(val).trim();
+    var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (mIso) return mIso[3] + '/' + mIso[2] + '/' + mIso[1];
+    var mDmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (mDmy) return ('0' + mDmy[1]).slice(-2) + '/' + ('0' + mDmy[2]).slice(-2) + '/' + mDmy[3];
+    return s;
+  }
+
+  function formatDateTime(val) {
+    if (!val) return '';
+    var s = String(val).trim();
+    var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}:\d{2}(?::\d{2})?))?/);
+    if (mIso) {
+      var dmy = mIso[3] + '/' + mIso[2] + '/' + mIso[1];
+      return mIso[4] ? (dmy + ' ' + mIso[4].slice(0, 5)) : dmy;
+    }
+    return formatDate(s);
+  }
+
+  function syncOneDateInput_(el) {
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'date') return;
+    if (!el.classList.contains('kt-date-dmy')) el.classList.add('kt-date-dmy');
+    var v = el.value || '';
+    el.setAttribute('data-dmy', v ? formatDate(v) : '');
+  }
+
+  function syncDateInputs(root) {
+    var scope = root || document;
+    if (!scope || !scope.querySelectorAll) return;
+    var list = scope.querySelectorAll('input[type="date"]');
+    for (var i = 0; i < list.length; i++) syncOneDateInput_(list[i]);
+  }
+
+  // Tự động hook toàn bộ input[type="date"] (kể cả khi gán qua .value hoặc jQuery .val() hoặc render động)
+  (function initGlobalDmyDatePicker_() {
+    try {
+      var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      if (desc && desc.set && desc.get) {
+        Object.defineProperty(HTMLInputElement.prototype, 'value', {
+          configurable: true,
+          enumerable: desc.enumerable,
+          get: function() { return desc.get.call(this); },
+          set: function(v) {
+            desc.set.call(this, v);
+            if (this.type === 'date') syncOneDateInput_(this);
+          }
+        });
+      }
+    } catch (e) {}
+
+    if (window.jQuery && jQuery.fn && jQuery.fn.val && !jQuery.fn._ktDmyPatched) {
+      var origVal = jQuery.fn.val;
+      jQuery.fn.val = function() {
+        var res = origVal.apply(this, arguments);
+        if (arguments.length > 0) {
+          this.each(function() {
+            if (this && this.tagName === 'INPUT' && this.type === 'date') syncOneDateInput_(this);
+          });
+        }
+        return res;
+      };
+      jQuery.fn._ktDmyPatched = true;
+    }
+
+    document.addEventListener('change', function(e) {
+      if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'date') syncOneDateInput_(e.target);
+    }, true);
+    document.addEventListener('input', function(e) {
+      if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'date') syncOneDateInput_(e.target);
+    }, true);
+
+    var obs = new MutationObserver(function(muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var added = muts[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (n && n.nodeType === 1) {
+            if (n.tagName === 'INPUT' && n.type === 'date') syncOneDateInput_(n);
+            else if (n.querySelectorAll) syncDateInputs(n);
+          }
+        }
+      }
+    });
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function() {
+      syncDateInputs(document);
+      if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+    });
+  })();
+
   function generateUuid() {
     if (window.crypto && typeof crypto.randomUUID === 'function') {
       return crypto.randomUUID();
@@ -430,9 +569,6 @@ window.KTUtils = (function() {
     return 'kt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
   }
 
-  /**
-   * Vẽ thanh phân trang nút tròn chuẩn UI 2.0 có rút gọn dấu "..." khi nhiều trang.
-   */
   function renderPagination(containerSelector, currentPage, totalItems, limit, goPageFnName) {
     var pages = Math.max(1, Math.ceil(totalItems / Math.max(1, limit)));
     var $pag = $(containerSelector).empty();
@@ -523,16 +659,21 @@ window.KTUtils = (function() {
     parseNum: parseNum,
     formatInputNum: formatInputNum,
     normalize: normalize,
+    isDecimalProduct: isDecimalProduct,
     debounce: debounce,
     todayIso: todayIso,
+    formatDate: formatDate,
+    formatDateTime: formatDateTime,
+    syncDateInputs: syncDateInputs,
     generateUuid: generateUuid,
     renderPagination: renderPagination,
     renderSkeletonRows: renderSkeletonRows,
     ensureXlsx: ensureXlsx
   };
 })();
-</script>
-  <!-- FILE: Main.html | Client Core, MENU_CONFIG, Auth & Firebase Sync -->
+  </script>
+
+<!-- FILE: Main.html | Client Core, MENU_CONFIG, Auth, Routing & Real-time Firebase Sync -->
 <script>
 /* ============================================================================
  * MENU CONFIG — KIM THUẬN ERP (100% Khớp 4 file Google Sheets & Firebase)
@@ -553,6 +694,7 @@ const MENU_CONFIG = [
 
   { header: 'DANH MỤC' },
   { id: 'danhmuc', label: 'Sản phẩm & Mã vạch', icon: 'category', page: 'DanhMuc_PA' },
+  { id: 'kho', label: 'Danh mục kho', icon: 'store', page: 'Kho_PA' },
   { id: 'khachhang', label: 'Khách hàng', icon: 'storefront', page: 'KhachHang_PA' },
   { id: 'nhacungcap', label: 'Nhà cung cấp', icon: 'local_mall', page: 'NhaCungCap_PA' },
   { id: 'nhanvien', label: 'Nhân viên & Hoa hồng', icon: 'badge', page: 'NhanVien_PA' },
@@ -590,15 +732,61 @@ const Toast = Swal.mixin({
 });
 
 var currentUser = null;
-let orderMode = 'SALE';
 window.catalogData = { products: {}, barcodes: {}, config: { TAX_RATE_DEFAULT: 0.10 } };
 window.stockMap = {};
-let cartItems = [];
 let _fbCatalogRef = null;
 let _fbStockRef = null;
+let _fbVersionsRef = null;
+let _versionsInitialized = false;
 const _pageHtmlCache = {};
 window._moduleDataCache = {};
-let _isSubmittingOrder = false;
+window._serverVersions = {};
+window._lastLocalWriteAt = {};
+window._realtimeHandlers = {};
+
+const REALTIME_PAGE_DEPS = {
+  dashboard: ['dashboard', 'banhang', 'nhapkho', 'giaotra', 'tonkho', 'thuchi', 'congno'],
+  banhang: ['banhang', 'danhmuc', 'khachhang', 'tonkho'],
+  thuchi: ['thuchi', 'congno', 'khachhang', 'nhacungcap', 'nhanvien'],
+  congno: ['congno', 'banhang', 'nhapkho', 'thuchi', 'khachhang', 'nhacungcap'],
+  nhapkho: ['nhapkho', 'nhacungcap', 'danhmuc', 'kho'],
+  giaotra: ['giaotra', 'tonkho', 'danhmuc', 'nhanvien'],
+  tonkho: ['tonkho', 'nhapkho', 'giaotra', 'banhang', 'danhmuc'],
+  danhmuc: ['danhmuc'],
+  kho: ['kho', 'nhanvien'],
+  khachhang: ['khachhang', 'nhanvien'],
+  nhacungcap: ['nhacungcap'],
+  nhanvien: ['nhanvien', 'danhmuc', 'kho'],
+  baocao: ['baocao', 'banhang', 'danhmuc', 'nhanvien', 'khachhang'],
+  baocaonxt: ['baocaonxt', 'nhapkho', 'giaotra', 'tonkho', 'banhang', 'danhmuc'],
+  users: ['users', 'nhanvien'],
+  caidat: ['caidat'],
+  nhatky: ['nhatky']
+};
+
+window.markLocalWrite = function(mod) {
+  var list = Array.isArray(mod) ? mod : [mod];
+  var now = Date.now();
+  list.forEach(function(m) { if (m) window._lastLocalWriteAt[m] = now; });
+};
+
+window.registerRealtimeModule = function(mod, handlerFn) {
+  window._realtimeHandlers[mod] = handlerFn;
+};
+
+function clearModuleClientCache_(mod) {
+  if (!mod) return;
+  delete window._moduleDataCache[mod];
+  if (mod === 'nhapkho' && window._nkPeriodCache) window._nkPeriodCache = {};
+  if (mod === 'giaotra' && window._gtPeriodCache) window._gtPeriodCache = {};
+  if (mod === 'tonkho' && window._tkHistCache) window._tkHistCache = {};
+  if (mod === 'banhang' && window._bhPeriodCache) window._bhPeriodCache = {};
+  if (mod === 'thuchi' && window._tcPeriodCache) window._tcPeriodCache = {};
+  if (mod === 'congno' && window._cnPeriodCache) window._cnPeriodCache = {};
+  if (mod === 'baocao' && window._bcCache) window._bcCache = {};
+  if (mod === 'baocaonxt' && window._nxtCache) window._nxtCache = {};
+  if (mod === 'dashboard' && window._dashCache) window._dashCache = {};
+}
 
 const app = {
   currentPage: null,
@@ -614,7 +802,7 @@ const app = {
     if (moduleId === 'banhang') return perms.CREATE_SALE === true || role === 'BANHANG' || role === 'BÁN HÀNG';
     if (moduleId === 'nhapkho' || moduleId === 'giaotra') return perms.CONFIRM_PURCHASE === true || role === 'KHO' || role === 'KETOAN' || role === 'KẾ TOÁN';
     if (moduleId === 'thuchi' || moduleId === 'congno') return perms.CREATE_RECEIPT === true || perms.VIEW_RECEIVABLE === true || role === 'KETOAN' || role === 'KẾ TOÁN';
-    if (moduleId === 'danhmuc' || moduleId === 'khachhang' || moduleId === 'nhacungcap' || moduleId === 'nhanvien') return role === 'KETOAN' || role === 'KẾ TOÁN' || perms.CREATE_SALE === true;
+    if (moduleId === 'danhmuc' || moduleId === 'kho' || moduleId === 'khachhang' || moduleId === 'nhacungcap' || moduleId === 'nhanvien') return role === 'KETOAN' || role === 'KẾ TOÁN' || perms.CREATE_SALE === true;
     if (moduleId === 'baocao' || moduleId === 'baocaonxt') return perms.VIEW_FIFO_COST === true || perms.VIEW_REVENUE === true;
     return false;
   }
@@ -742,6 +930,40 @@ window.Auth = {
 function detachFirebaseListeners_() {
   if (_fbCatalogRef) { _fbCatalogRef.off(); _fbCatalogRef = null; }
   if (_fbStockRef) { _fbStockRef.off(); _fbStockRef = null; }
+  if (_fbVersionsRef) { _fbVersionsRef.off(); _fbVersionsRef = null; }
+  _versionsInitialized = false;
+}
+
+function triggerRealtimePageSync_(matchedMod, isRemote) {
+  var page = app.currentPage;
+  if (!page) return;
+
+  if (typeof window._realtimeHandlers[page] === 'function') {
+    try { window._realtimeHandlers[page](matchedMod, true); } catch (e) {}
+  } else if (page === 'danhmuc' && typeof loadDanhMucData === 'function') {
+    loadDanhMucData(true, true);
+  } else if (page === 'kho' && typeof loadKhoData === 'function') {
+    loadKhoData(true, true);
+  } else if (page === 'khachhang' && typeof loadKhachHangData === 'function') {
+    loadKhachHangData(true, true);
+  } else if (page === 'nhacungcap' && typeof loadNccData === 'function') {
+    loadNccData(true, true);
+  } else if (page === 'nhanvien' && typeof loadNhanVienData === 'function') {
+    loadNhanVienData(true, true);
+  } else if (page === 'nhapkho' && typeof loadNhapKhoData === 'function') {
+    loadNhapKhoData(true, true);
+  } else {
+    return;
+  }
+
+  $('#sync-status-badge').text('Vừa cập nhật').removeClass('bg-slate-100 text-slate-600').addClass('bg-emerald-50 text-emerald-700');
+  setTimeout(function() {
+    $('#sync-status-badge').text('Đã đồng bộ').removeClass('bg-emerald-50 text-emerald-700').addClass('bg-blue-50 text-blue-700');
+  }, 2500);
+
+  if (isRemote) {
+    Toast.fire({ icon: 'info', title: 'Dữ liệu vừa được cập nhật tức thời!' });
+  }
 }
 
 function attachFirebaseListeners_(warehouseId) {
@@ -751,6 +973,7 @@ function attachFirebaseListeners_(warehouseId) {
     const val = snap.val() || {};
     window.catalogData.products = val.products || {};
     window.catalogData.barcodes = val.barcodes || {};
+    window.catalogData.customers_by_staff = val.customers_by_staff || {};
     window.catalogData.config = val.config || { TAX_RATE_DEFAULT: 0.10 };
     $('#sync-status-badge').text('Đã đồng bộ').removeClass('bg-slate-100 text-slate-600').addClass('bg-blue-50 text-blue-700');
     if (typeof refreshProductDropdown === 'function') refreshProductDropdown();
@@ -759,6 +982,45 @@ function attachFirebaseListeners_(warehouseId) {
   _fbStockRef = fbDb.ref('read_models/public/stock/' + warehouseId);
   _fbStockRef.on('value', function(snap) {
     window.stockMap = snap.val() || {};
+    if (app.currentPage === 'banhang' && typeof renderCart === 'function') renderCart();
+  });
+
+  _fbVersionsRef = fbDb.ref('sync_meta/versions');
+  _fbVersionsRef.on('value', function(snap) {
+    const val = snap.val() || {};
+    if (!_versionsInitialized) {
+      window._serverVersions = Object.assign({}, val);
+      _versionsInitialized = true;
+      return;
+    }
+    const actor = String(val._last_actor || '').toLowerCase();
+    const myEmail = String((currentUser && currentUser.email) || '').toLowerCase();
+    const changedMods = [];
+    Object.keys(val).forEach(function(mod) {
+      if (mod.charAt(0) === '_') return;
+      const newVer = Number(val[mod] || 0);
+      const oldVer = Number(window._serverVersions[mod] || 0);
+      if (newVer > oldVer) {
+        window._serverVersions[mod] = newVer;
+        clearModuleClientCache_(mod);
+        changedMods.push(mod);
+      }
+    });
+    if (!changedMods.length) return;
+
+    // Gộp theo trang đang mở: mỗi lượt đổi trên Firebase chỉ reload trang hiện tại tối đa 1 lần
+    const page = app.currentPage;
+    const deps = REALTIME_PAGE_DEPS[page] || (page ? [page] : []);
+    const matchedMod = changedMods.find(function(m) { return deps.indexOf(m) !== -1; });
+    if (!matchedMod) return;
+
+    const now = Date.now();
+    const hasLocalWrite = changedMods.some(function(m) {
+      const localAt = Number(window._lastLocalWriteAt[m] || 0);
+      return localAt && (now - localAt <= 8000);
+    });
+    const isRemote = !hasLocalWrite && (actor !== myEmail || !myEmail);
+    triggerRealtimePageSync_(matchedMod, isRemote);
   });
 }
 
@@ -775,12 +1037,12 @@ function initAppShell() {
   attachFirebaseListeners_(currentUser.warehouse_id);
 
   renderSidebarMenu();
-  navigate('banhang');
+  navigate(app.canView('banhang') ? 'banhang' : 'dashboard');
   Toast.fire({ icon: 'success', title: 'Đăng nhập thành công!' });
 }
 
 /* ============================================================================
- * SIDEBAR NAVIGATION
+ * SIDEBAR NAVIGATION & PAGE INITIALIZERS
  * ========================================================================== */
 function renderSidebarMenu() {
   const $menu = $('#sidebar-menu').empty();
@@ -817,50 +1079,59 @@ function renderSidebarMenu() {
   });
 }
 
+function runPageInitializer_(id) {
+  if (id === 'dashboard' && typeof initDashboardPage === 'function') initDashboardPage();
+  else if (id === 'banhang' && typeof initBanHangPage === 'function') initBanHangPage();
+  else if (id === 'thuchi' && typeof initThuChiPage === 'function') initThuChiPage();
+  else if (id === 'congno' && typeof initCongNoPage === 'function') initCongNoPage();
+  else if (id === 'nhapkho' && typeof initNhapKhoPage === 'function') initNhapKhoPage();
+  else if (id === 'giaotra' && typeof initGiaoTraPage === 'function') initGiaoTraPage();
+  else if (id === 'tonkho' && typeof initTonKhoPage === 'function') initTonKhoPage();
+  else if (id === 'danhmuc' && typeof initDanhMucPage === 'function') initDanhMucPage();
+  else if (id === 'kho' && typeof initKhoPage === 'function') initKhoPage();
+  else if (id === 'khachhang' && typeof initKhachHangPage === 'function') initKhachHangPage();
+  else if (id === 'nhacungcap' && typeof initNhaCungCapPage === 'function') initNhaCungCapPage();
+  else if (id === 'nhanvien' && typeof initNhanVienPage === 'function') initNhanVienPage();
+  else if (id === 'baocao' && typeof initBaoCaoPage === 'function') initBaoCaoPage();
+  else if (id === 'baocaonxt' && typeof initBaoCaoNxtPage === 'function') initBaoCaoNxtPage();
+  else if (id === 'users' && typeof initUsersPage === 'function') initUsersPage();
+  else if (id === 'caidat') {
+    if (typeof initSettingPage === 'function') initSettingPage();
+    else if (typeof initSettingsPage === 'function') initSettingsPage();
+  } else if (id === 'nhatky') {
+    if (typeof initSysLogPage === 'function') initSysLogPage();
+    else if (typeof initAuditLogPage === 'function') initAuditLogPage();
+  }
+}
+
 function refreshCurrentPage() {
   const $icon = $('#icon-global-refresh');
   $icon.addClass('animate-spin text-blue-600');
   setTimeout(function() { $icon.removeClass('animate-spin text-blue-600'); }, 1200);
 
-  delete window._moduleDataCache[app.currentPage];
-  if (app.currentPage === 'danhmuc' && typeof loadDanhMucData === 'function') {
-    loadDanhMucData(true);
-  } else if (app.currentPage === 'khachhang' && typeof loadKhachHangData === 'function') {
-    loadKhachHangData(true);
-  } else if (app.currentPage === 'nhacungcap' && typeof loadNccData === 'function') {
-    loadNccData(true);
-  } else if (app.currentPage === 'nhanvien' && typeof loadNhanVienData === 'function') {
-    loadNhanVienData(true);
-  } else if (app.currentPage === 'nhapkho' && typeof loadNhapKhoData === 'function') {
-    loadNhapKhoData(true);
-  } else if (app.currentPage) {
-    navigate(app.currentPage);
-  } else if (app.currentPage === 'giaotra' && typeof loadGiaoTraData === 'function') {
-    loadGiaoTraData(true);
-  } else if (app.currentPage === 'tonkho' && typeof loadTonKhoData === 'function') {
-    loadTonKhoData(true);
-  } else if (app.currentPage === 'thuchi' && typeof loadThuChiData === 'function') {
-    loadThuChiData(true);
-  } else if (app.currentPage === 'congno' && typeof loadCongNoData === 'function') {
-    loadCongNoData(true);
-  } else if (app.currentPage === 'baocaonxt' && typeof loadBaoCaoNxtData === 'function') {
-    loadBaoCaoNxtData(true);
-  } else if (app.currentPage === 'baocao' && typeof loadBaoCaoData === 'function') {
-    loadBaoCaoData(true);
-  } else if (app.currentPage === 'dashboard' && typeof loadDashboardData === 'function') {
-    loadDashboardData(true);
-  } else if (app.currentPage === 'users' && typeof loadUsersData === 'function') {
-    loadUsersData(true);
-  } else if (app.currentPage === 'caidat' && typeof loadSettingData === 'function') {
-    loadSettingData(true);
-  } else if (app.currentPage === 'nhatky' && typeof loadSysLogData === 'function') {
-    loadSysLogData(true);
+  const page = app.currentPage;
+  clearModuleClientCache_(page);
 
-
-
-  } else if (app.currentPage === 'banhang' && typeof loadBanHangHistory === 'function') {
-    loadBanHangHistory(true);
-  }
+  if (page === 'dashboard' && typeof loadDashboardData === 'function') loadDashboardData(true);
+  else if (page === 'banhang' && typeof loadBanHangHistory === 'function') loadBanHangHistory(true);
+  else if (page === 'thuchi' && typeof loadThuChiData === 'function') loadThuChiData(true);
+  else if (page === 'congno' && typeof loadCongNoData === 'function') loadCongNoData(true);
+  else if (page === 'nhapkho' && typeof loadNhapKhoData === 'function') loadNhapKhoData(true);
+  else if (page === 'giaotra' && typeof loadGiaoTraData === 'function') loadGiaoTraData(true);
+  else if (page === 'tonkho' && typeof loadTonKhoData === 'function') loadTonKhoData(true);
+  else if (page === 'danhmuc' && typeof loadDanhMucData === 'function') loadDanhMucData(true);
+  else if (page === 'kho' && typeof loadKhoData === 'function') loadKhoData(true);
+  else if (page === 'khachhang' && typeof loadKhachHangData === 'function') loadKhachHangData(true);
+  else if (page === 'nhacungcap' && typeof loadNccData === 'function') loadNccData(true);
+  else if (page === 'nhanvien' && typeof loadNhanVienData === 'function') loadNhanVienData(true);
+  else if (page === 'baocao' && typeof loadBaoCaoData === 'function') loadBaoCaoData(true);
+  else if (page === 'baocaonxt' && typeof loadBaoCaoNxtData === 'function') loadBaoCaoNxtData(true);
+  else if (page === 'users' && typeof loadUsersData === 'function') loadUsersData(true);
+  else if (page === 'caidat' && typeof loadSettingData === 'function') loadSettingData(true);
+  else if (page === 'caidat' && typeof loadSettingsData === 'function') loadSettingsData(true);
+  else if (page === 'nhatky' && typeof loadSysLogData === 'function') loadSysLogData(true);
+  else if (page === 'nhatky' && typeof loadAuditLogData === 'function') loadAuditLogData(true);
+  else if (page) navigate(page);
 }
 
 function navigate(id) {
@@ -876,30 +1147,11 @@ function navigate(id) {
   $('.menu-item').removeClass('bg-blue-600 text-white shadow-md').addClass('text-slate-400');
   $('#menu-' + id).addClass('bg-blue-600 text-white shadow-md').removeClass('text-slate-400');
   $('#page-title').text(item.label.toUpperCase());
-
   $('#header-actions').empty();
 
   if (_pageHtmlCache[item.page]) {
     $('#dynamic-content').html(_pageHtmlCache[item.page]);
-    if (id === 'banhang') initBanHangPage();
-    if (id === 'danhmuc' && typeof initDanhMucPage === 'function') initDanhMucPage();
-    if (id === 'khachhang' && typeof initKhachHangPage === 'function') initKhachHangPage();
-    if (id === 'nhacungcap' && typeof initNhaCungCapPage === 'function') initNhaCungCapPage();
-    if (id === 'nhanvien' && typeof initNhanVienPage === 'function') initNhanVienPage();
-    if (id === 'nhapkho' && typeof initNhapKhoPage === 'function') initNhapKhoPage();
-    if (id === 'giaotra' && typeof initGiaoTraPage === 'function') initGiaoTraPage();
-    if (id === 'tonkho' && typeof initTonKhoPage === 'function') initTonKhoPage();
-    if (id === 'thuchi' && typeof initThuChiPage === 'function') initThuChiPage();
-    if (id === 'congno' && typeof initCongNoPage === 'function') initCongNoPage();
-    if (id === 'baocaonxt' && typeof initBaoCaoNxtPage === 'function') initBaoCaoNxtPage();
-    if (id === 'baocao' && typeof initBaoCaoPage === 'function') initBaoCaoPage();
-    if (id === 'dashboard' && typeof initDashboardPage === 'function') initDashboardPage();
-    if (id === 'users' && typeof initUsersPage === 'function') initUsersPage();
-    if (id === 'caidat' && typeof initSettingPage === 'function') initSettingPage();
-    if (id === 'nhatky' && typeof initSysLogPage === 'function') initSysLogPage();
-
-
-
+    runPageInitializer_(id);
     return;
   }
 
@@ -909,25 +1161,7 @@ function navigate(id) {
       $('#content-loader').addClass('hidden');
       _pageHtmlCache[item.page] = html;
       $('#dynamic-content').html(html);
-      if (id === 'banhang') initBanHangPage();
-      if (id === 'danhmuc' && typeof initDanhMucPage === 'function') initDanhMucPage();
-      if (id === 'khachhang' && typeof initKhachHangPage === 'function') initKhachHangPage();
-      if (id === 'nhacungcap' && typeof initNhaCungCapPage === 'function') initNhaCungCapPage();
-      if (id === 'nhanvien' && typeof initNhanVienPage === 'function') initNhanVienPage();
-      if (id === 'nhapkho' && typeof initNhapKhoPage === 'function') initNhapKhoPage();
-      if (id === 'giaotra' && typeof initGiaoTraPage === 'function') initGiaoTraPage();
-      if (id === 'tonkho' && typeof initTonKhoPage === 'function') initTonKhoPage();
-      if (id === 'thuchi' && typeof initThuChiPage === 'function') initThuChiPage();
-      if (id === 'congno' && typeof initCongNoPage === 'function') initCongNoPage();
-      if (id === 'baocaonxt' && typeof initBaoCaoNxtPage === 'function') initBaoCaoNxtPage();
-      if (id === 'baocao' && typeof initBaoCaoPage === 'function') initBaoCaoPage();
-      if (id === 'dashboard' && typeof initDashboardPage === 'function') initDashboardPage();
-      if (id === 'users' && typeof initUsersPage === 'function') initUsersPage();
-      if (id === 'caidat' && typeof initSettingPage === 'function') initSettingPage();
-      if (id === 'nhatky' && typeof initSysLogPage === 'function') initSysLogPage();
-
-
-
+      runPageInitializer_(id);
     })
     .withFailureHandler(function() {
       $('#content-loader').addClass('hidden');
@@ -963,14 +1197,12 @@ window.forceLogout = function() {
       detachFirebaseListeners_();
       fbAuth.signOut();
       currentUser = null;
-      cartItems = [];
       $('#main-app-container').addClass('hidden');
       $('#login-view-container').removeClass('hidden');
       Toast.fire({ icon: 'success', title: 'Đã đăng xuất an toàn.' });
     }
   });
 };
-
 
 function checkSessionOnLoad() {
   const st = localStorage.getItem('kt_session_token');
