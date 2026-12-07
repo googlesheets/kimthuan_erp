@@ -450,6 +450,24 @@ window.KTUtils = (function() {
     return name.indexOf('quet') !== -1 || name.indexOf('bat lua') !== -1;
   }
 
+  function isQuetProduct(prodOrName) {
+    if (!prodOrName) return false;
+    if (typeof prodOrName === 'string') {
+      var s = normalize(prodOrName);
+      return s.indexOf('quet') !== -1 || s.indexOf('bat lua') !== -1;
+    }
+    if (String(prodOrName.don_vi_co_so || '').trim().toUpperCase() === 'CAI') return true;
+    var raw = (prodOrName.ten_hang || prodOrName.name || '') + ' ' + (prodOrName.nhom_hang || prodOrName.group || '');
+    var ns = normalize(raw);
+    return ns.indexOf('quet') !== -1 || ns.indexOf('bat lua') !== -1;
+  }
+
+  function getBaseUnitLabel(prodOrName, uppercase) {
+    var isQuet = isQuetProduct(prodOrName);
+    if (uppercase) return isQuet ? 'CÁI' : 'BAO';
+    return isQuet ? 'Cái' : 'Bao';
+  }
+
   function debounce(fn, delay) {
     var timer = null;
     var wait = delay || 280;
